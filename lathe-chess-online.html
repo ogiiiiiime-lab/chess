@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lathe: chess against the machine</title>
+<meta name="claude:search" content="Lathe is a single-player chess game against a computer opponent with three levels. Pieces glide across a slate board with GSAP Flip, captures fade out, and the mated king tips over. Similar to the play-vs-computer boards on Lichess or chess.com.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#101315;--panel:#171b1e;--raise:#1e2326;--line:rgba(236,232,222,.09);--t1:#ece8de;--t2:#a3a8a6;--t3:#7a807e;--acc:#e2a93b;--sqL:#aab3ad;--sqD:#5f7270;--pw:#f6f2e8;--pb:#12161a;--ease:cubic-bezier(.2,.7,.2,1);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+@media(prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#e8ebea;--panel:#f5f7f6;--raise:#fff;--line:rgba(22,25,26,.1);--t1:#16191a;--t2:#4a5250;--t3:#646c6a;--acc:#c78a1a;--sqL:#d5dad5;--sqD:#7f9490;color-scheme:light}}
+:root[data-theme="light"]{--bg:#e8ebea;--panel:#f5f7f6;--raise:#fff;--line:rgba(22,25,26,.1);--t1:#16191a;--t2:#4a5250;--t3:#646c6a;--acc:#c78a1a;--sqL:#d5dad5;--sqD:#7f9490;color-scheme:light}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--t1);font:400 14px/1.5 'IBM Plex Mono',ui-monospace,monospace;min-height:100vh}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.app{--bs:min(calc(100vw - 420px),calc(100vh - 120px),760px);max-width:1280px;margin:0 auto;padding:0 24px 24px}
+header{height:64px;display:flex;align-items:center;justify-content:space-between}
+.logo{font:500 24px 'Newsreader',serif}
+#status{display:flex;align-items:center;gap:8px;color:var(--t2)}
+.dot0{width:8px;height:8px;border-radius:50%;background:var(--t3);transition:background .2s var(--ease)}
+.dot0.live{background:var(--acc);animation:pl 1.2s ease-in-out infinite}
+@keyframes pl{50%{opacity:.35}}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:32px;align-items:start}
+.stage{position:relative;width:var(--bs);justify-self:center}
+#board{width:var(--bs);height:var(--bs);display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.sq{position:relative;background:var(--sqL);cursor:pointer;transition:background-color .3s var(--ease)}
+.sq.d{background:var(--sqD)}
+.sq::before{content:"";position:absolute;inset:0;background:var(--acc);opacity:0;transition:opacity .2s var(--ease)}
+.sq.last::before{opacity:.38}.sq.sel::before{opacity:.65}.sq.chk::before{background:#c4503f;opacity:.6}
+.lb{position:absolute;z-index:1;font:500 11px 'IBM Plex Mono';font-style:normal;color:rgba(16,19,21,.6);pointer-events:none}
+.sq.d .lb{color:rgba(246,242,232,.75)}
+.lb.f{right:4px;bottom:2px}.lb.r{left:4px;top:2px}
+.dot{position:absolute;inset:36%;border-radius:50%;background:rgba(16,19,21,.38);pointer-events:none;z-index:3}
+.sq.x .dot{inset:5%;background:none;border:3px solid rgba(16,19,21,.4)}
+.pc{position:absolute;inset:0;z-index:2;display:grid;place-items:center;user-select:none;-webkit-user-select:none}
+.g{font:400 calc(var(--bs)/8*.8)/1 'Noto Sans Symbols 2','Segoe UI Symbol','DejaVu Sans',serif;display:block;filter:drop-shadow(0 2px 1px rgba(0,0,0,.35))}
+.w .g,.cp.w{color:var(--pw);-webkit-text-stroke:1.2px rgba(18,22,26,.7)}
+.b .g,.cp.b{color:var(--pb);-webkit-text-stroke:1px rgba(246,242,232,.28)}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:24px}
+h2{font:400 12px 'IBM Plex Mono';color:var(--t3);margin-bottom:8px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border:1px solid var(--line);border-radius:10px}
+.btn{height:36px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--raise);color:var(--t1);font:500 16px 'Newsreader',serif;cursor:pointer;transition:background-color .12s var(--ease),color .12s var(--ease),transform .12s var(--ease)}
+.btn:hover{background:var(--line)}.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--t1);color:var(--bg);border-color:transparent}.btn.pri:hover{background:var(--t2)}
+.seg .btn{border-color:transparent;background:none;color:var(--t2);padding:0}
+.seg .btn[aria-checked=true]{background:var(--raise);border-color:var(--line);color:var(--t1)}
+.tr{display:flex;align-items:center;gap:8px;height:32px;color:var(--t2)}
+.tr small{width:72px;font-size:12px;color:var(--t3)}
+.tr .row{display:flex;align-items:center;min-width:0}
+.cp{font:400 20px/1 'Noto Sans Symbols 2','Segoe UI Symbol',serif;margin-right:-2px;display:inline-block}
+.adv{font-weight:500;color:var(--t2);margin-left:10px}
+#mv{list-style:none;padding:0;height:224px;overflow:auto;display:grid;grid-template-columns:32px 1fr 1fr;align-content:start}
+#mv li{height:28px;line-height:28px}#mv .n{color:var(--t3)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.acts .pri{grid-column:1/-1}
+#ov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(16,19,21,.6);border-radius:8px;z-index:10}
+#ov[hidden]{display:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px;min-width:240px;max-width:320px;display:flex;flex-direction:column;gap:16px;color:var(--t1)}
+.card h2{font:400 32px/1.15 'Newsreader',serif;color:var(--t1);margin:0}.card p{color:var(--t2)}
+.card .row2{display:flex;gap:8px}.pr{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pk{height:56px;padding:0}.pk .g{font-size:36px;color:var(--t1);filter:none;-webkit-text-stroke:0}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--t1);color:var(--bg);padding:8px 16px;border-radius:8px;opacity:0;pointer-events:none;z-index:20}
+@media(max-width:920px){.app{--bs:min(calc(100vw - 32px),720px);padding:0 16px 16px}main{grid-template-columns:1fr;gap:24px}}
+@media(prefers-reduced-motion:reduce){.dot0.live{animation:none}}
+[hidden]{display:none!important}
+:root[data-bd="ink"][data-bd]{--sqL:#e8e8e8;--sqD:#2c2c2c}
+:root[data-bd="walnut"][data-bd]{--sqL:#d9bf94;--sqD:#8b5e3c;--acc:#2f7d6b}
+:root[data-bd="ocean"][data-bd]{--sqL:#b4c6d6;--sqD:#3f6082}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dd,.in{height:36px;border-radius:8px;border:1px solid var(--line);background:var(--raise);color:var(--t1);font:400 14px 'IBM Plex Mono',monospace;padding:0 8px;min-width:0;width:100%}
+.in{padding:0 12px}.card .in{text-transform:uppercase;font-size:20px;letter-spacing:.12em}
+.seg.c2{grid-template-columns:1fr 1fr}
+.lob{display:flex;flex-direction:column;gap:8px}
+.code{font:500 40px/1 'IBM Plex Mono',monospace;letter-spacing:.12em}
+#le{min-height:24px;color:var(--t1)}
+#cl{height:112px;overflow:auto;display:flex;flex-direction:column;gap:4px;margin-bottom:8px;font-size:13px}
+#cl b{font-weight:400;color:var(--t3)}
+#cf{display:flex;gap:8px}#cf .in{flex:1;width:auto}#cf .btn{font-size:14px}
+.net #mv{height:128px}
+</style>
+</head>
+<body>
+<div class="app">
+<header><h1 class="logo">Lathe</h1><div id="status" aria-live="polite"><span class="dot0" id="dot"></span><span id="stxt">Your move</span></div></header>
+<main>
+<section class="stage"><div id="board" aria-label="Chess board"></div><div id="ov" hidden></div></section>
+<aside>
+<div id="lv"><h2>Level</h2><div class="seg" role="radiogroup" aria-label="Level"><button class="btn" role="radio" aria-checked="false" data-l="0">Easy</button><button class="btn" role="radio" aria-checked="true" data-l="1">Medium</button><button class="btn" role="radio" aria-checked="false" data-l="2">Hard</button></div></div>
+<div><h2>Style</h2><div class="two"><select class="dd" id="bd" aria-label="Board"><option value="slate">Slate</option><option value="ink">Black and white</option><option value="walnut">Walnut</option><option value="ocean">Ocean</option></select><select class="dd" id="an" aria-label="Move animation"><option value="glide">Glide</option><option value="snap">Snap</option><option value="spring">Spring</option><option value="hop">Hop</option></select></div></div>
+<div id="rm" hidden><h2>Room</h2><div class="tr"><small id="rl"></small><span id="co"></span></div></div>
+<div><h2>Captured</h2><div class="tr"><small>You</small><div class="row" id="t0"></div></div><div class="tr"><small id="on">Lathe</small><div class="row" id="t1"></div></div></div>
+<div id="chat" hidden><h2>Chat</h2><div id="cl" aria-live="polite"></div><form id="cf"><input class="in" id="ci" maxlength="200" placeholder="Message" autocomplete="off" aria-label="Message"><button class="btn">Send</button></form></div>
+<div><h2>Moves</h2><ol id="mv"></ol></div>
+<div class="acts"><button class="btn pri" id="new">New game</button><button class="btn" id="undo">Undo</button><button class="btn" id="flip">Flip board</button><button class="btn" id="rs" hidden>Resign</button><button class="btn" id="lob">Lobby</button></div>
+</aside>
+</main>
+</div>
+<div id="toast" role="status"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/Flip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+gsap.registerPlugin(Flip);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;if(RM)gsap.globalTimeline.timeScale(12);
+const $=s=>document.querySelector(s),G={K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟'},F='abcdefgh',V={P:100,N:320,B:330,R:500,Q:900,K:0},NM={Q:'Queen',R:'Rook',B:'Bishop',N:'Knight'};
+const D={N:[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]],K:[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]],B:[[-1,-1],[-1,1],[1,-1],[1,1]],R:[[-1,0],[1,0],[0,-1],[0,1]]};
+const on=(r,c)=>r>=0&&r<8&&c>=0&&c<8,sqn=i=>F[i&7]+(8-(i>>3));
+/* ---------- engine ---------- */
+function init(){const b=Array(64).fill(null),o='RNBQKBNR';for(let c=0;c<8;c++){b[c]='b'+o[c];b[8+c]='bP';b[48+c]='wP';b[56+c]='w'+o[c]}return{b,t:'w',c:'KQkq',ep:-1}}
+function att(b,sq,by){const r=sq>>3,c=sq&7,pr=by=='w'?r+1:r-1;
+for(const dc of[-1,1])if(on(pr,c+dc)&&b[pr*8+c+dc]==by+'P')return true;
+for(const k of['N','K'])for(const[dr,dc]of D[k])if(on(r+dr,c+dc)&&b[(r+dr)*8+c+dc]==by+k)return true;
+for(const[kk,ds]of[['BQ',D.B],['RQ',D.R]])for(const[dr,dc]of ds){let rr=r+dr,cc=c+dc;while(on(rr,cc)){const p=b[rr*8+cc];if(p){if(p[0]==by&&kk.includes(p[1]))return true;break}rr+=dr;cc+=dc}}
+return false}
+function pseudo(s){const b=s.b,me=s.t,op=me=='w'?'b':'w',out=[];
+const add=(f,t,x)=>{if(b[f][1]=='P'&&(t>>3==0||t>>3==7))for(const pr of'QRBN')out.push({f,t,pr});else out.push({f,t,x})};
+for(let i=0;i<64;i++){const p=b[i];if(!p||p[0]!=me)continue;const r=i>>3,c=i&7,k=p[1];
+if(k=='P'){const d=me=='w'?-1:1,r1=r+d;if(on(r1,c)){
+if(!b[r1*8+c]){add(i,r1*8+c);if(r==(me=='w'?6:1)&&!b[(r1+d)*8+c])add(i,(r1+d)*8+c,'dbl')}
+for(const dc of[-1,1]){if(!on(r1,c+dc))continue;const t=r1*8+c+dc;if(b[t]&&b[t][0]==op)add(i,t);else if(t==s.ep)add(i,t,'ep')}}}
+else if(k=='N'||k=='K'){for(const[dr,dc]of D[k])if(on(r+dr,c+dc)){const t=(r+dr)*8+c+dc,q=b[t];if(!q||q[0]==op)add(i,t)}
+if(k=='K'){const row=me=='w'?56:0,ks=me=='w'?'K':'k',qs=me=='w'?'Q':'q';
+if(i==row+4&&!att(b,i,op)){
+if(s.c.includes(ks)&&!b[row+5]&&!b[row+6]&&b[row+7]==me+'R'&&!att(b,row+5,op))out.push({f:i,t:row+6,x:'cs'});
+if(s.c.includes(qs)&&!b[row+3]&&!b[row+2]&&!b[row+1]&&b[row]==me+'R'&&!att(b,row+3,op))out.push({f:i,t:row+2,x:'cs'})}}}
+else for(const[dr,dc]of k=='B'?D.B:k=='R'?D.R:[...D.B,...D.R]){let rr=r+dr,cc=c+dc;while(on(rr,cc)){const q=b[rr*8+cc];if(!q)add(i,rr*8+cc);else{if(q[0]==op)add(i,rr*8+cc);break}rr+=dr;cc+=dc}}}
+return out}
+function apply(s,m){const b=s.b.slice(),p=b[m.f];let c=s.c,ep=-1;
+b[m.t]=m.pr?s.t+m.pr:p;b[m.f]=null;
+if(m.x=='ep')b[m.t+(s.t=='w'?8:-8)]=null;
+if(m.x=='cs'){const r=m.t>m.f?m.t+1:m.t-2,to=m.t>m.f?m.t-1:m.t+1;b[to]=b[r];b[r]=null}
+if(m.x=='dbl')ep=(m.f+m.t)/2;
+for(const q of[m.f,m.t]){if(q==60)c=c.replace(/[KQ]/g,'');if(q==4)c=c.replace(/[kq]/g,'');if(q==63)c=c.replace('K','');if(q==56)c=c.replace('Q','');if(q==7)c=c.replace('k','');if(q==0)c=c.replace('q','')}
+return{b,t:s.t=='w'?'b':'w',c,ep}}
+const ksq=(b,c)=>b.indexOf(c+'K'),inChk=s=>att(s.b,ksq(s.b,s.t),s.t=='w'?'b':'w');
+const legal=s=>pseudo(s).filter(m=>{const n=apply(s,m);return!att(n.b,ksq(n.b,s.t),n.t)});
+const dead=b=>{const o=b.filter(p=>p&&p[1]!='K');return!o.length||(o.length==1&&'NB'.includes(o[0][1]))};
+function san(s,m,ms){const p=s.b[m.f],k=p[1],cap=s.b[m.t]||m.x=='ep';let t;
+if(m.x=='cs')t=m.t>m.f?'O-O':'O-O-O';else{t=k=='P'?(cap?F[m.f&7]:''):k;
+if(k!='P'){const o=ms.filter(x=>x!==m&&x.t==m.t&&s.b[x.f]==p);if(o.length)t+=o.every(x=>(x.f&7)!=(m.f&7))?F[m.f&7]:o.every(x=>(x.f>>3)!=(m.f>>3))?8-(m.f>>3):sqn(m.f)}
+t+=(cap?'x':'')+sqn(m.t)+(m.pr?'='+m.pr:'')}
+const n=apply(s,m);return t+(inChk(n)?(legal(n).length?'+':'#'):'')}
+function ev(b){let s=0;for(let i=0;i<64;i++){const p=b[i];if(!p)continue;const k=p[1],r=i>>3,c=i&7;let v=V[k];
+v+=k=='P'?(p[0]=='w'?6-r:r-1)*6+(3.5-Math.abs(c-3.5))*2:k=='K'?0:(3.5-Math.max(Math.abs(r-3.5),Math.abs(c-3.5)))*5;s+=p[0]=='w'?v:-v}return s}
+const ord=(s,ms)=>ms.sort((x,y)=>(s.b[y.t]?V[s.b[y.t][1]]:0)-(s.b[x.t]?V[s.b[x.t][1]]:0));
+function q(s,a,B,k){const st=ev(s.b)*(s.t=='w'?1:-1);if(st>=B)return B;if(st>a)a=st;if(!k)return a;
+for(const m of legal(s)){if(!s.b[m.t]&&m.x!='ep'&&!m.pr)continue;const v=-q(apply(s,m),-B,-a,k-1);if(v>=B)return B;if(v>a)a=v}return a}
+function nm(s,d,a,B){if(!d)return q(s,a,B,3);const ms=ord(s,legal(s));if(!ms.length)return inChk(s)?-99999-d:0;let best=-1e9;
+for(const m of ms){const v=-nm(apply(s,m),d-1,-B,-a);if(v>best)best=v;if(v>a)a=v;if(a>=B)break}return best}
+function think(){const ms=ord(S,legal(S)),d=[1,2,3][lvl];let best=ms[0],bs=-1e9,a=-1e9;
+for(const m of ms){const v=-nm(apply(S,m),d-1,-1e9,-a),j=v+Math.random()*(lvl?8:180);if(v>a)a=v;if(j>bs){bs=j;best=m}}return best}
+/* ---------- ui ---------- */
+let S,hist,lastH,els,sel=null,legals=[],LM=[],busy=true,over=false,lvl=1,flipped=false,sans,capH,last=null,prevC=[0,0];
+const B=$('#board'),sq=[];
+for(let i=0;i<64;i++){const s=document.createElement('div');s.className='sq'+(((i>>3)+(i&7))%2?' d':'');s.tabIndex=0;s.setAttribute('role','button');s.setAttribute('aria-label',sqn(i));
+s.innerHTML='<em class="lb f"></em><em class="lb r"></em>';s.onclick=()=>onSq(i);s.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();onSq(i)}};B.appendChild(s);sq.push(s)}
+function orient(){sq.forEach((s,i)=>{const p=flipped?63-i:i;s.style.order=p;s.children[0].textContent=p>>3==7?F[i&7]:'';s.children[1].textContent=(p&7)==0?8-(i>>3):''})}
+function mk(i,p){const e=document.createElement('div');e.className='pc '+p[0];e.innerHTML='<span class="g">'+G[p[1]]+'\uFE0E</span>';sq[i].appendChild(e);els[i]=e;return e}
+function build(){els=Array(64).fill(null);sq.forEach(s=>s.querySelectorAll('.pc,.dot').forEach(n=>n.remove()));S.b.forEach((p,i)=>p&&mk(i,p));LM=legal(S)}
+function hl(){sq.forEach(s=>s.classList.remove('last','chk','sel','x'));sq.forEach(s=>s.querySelectorAll('.dot').forEach(n=>n.remove()));if(last)last.forEach(i=>sq[i].classList.add('last'));if(inChk(S))sq[ksq(S.b,S.t)].classList.add('chk')}
+function status(t){$('#stxt').textContent=t||(S.t==me?'Your move':mode=='ai'?'Lathe is thinking':'Waiting for '+opp)+(inChk(S)?', check':'');$('#dot').classList.toggle('live',!over&&S.t!=me)}
+function toast(t){const e=$('#toast');e.textContent=t;gsap.killTweensOf(e);gsap.timeline().fromTo(e,{y:12,opacity:0},{y:0,opacity:1,duration:.3,ease:'power3.out'}).to(e,{opacity:0,duration:.3,delay:1.6})}
+function panel(){const mv=$('#mv');mv.innerHTML=sans.map((s,i)=>i%2?`<li>${s}</li>`:`<li class="n">${i/2+1}</li><li>${s}</li>`).join('');mv.scrollTop=mv.scrollHeight;
+const lis=mv.querySelectorAll('li');if(lis.length&&sans.length>prevM)gsap.from(lis[lis.length-1],{opacity:0,x:-6,duration:.3,ease:'power3.out'});prevM=sans.length;
+const sums=[0,0];[0,1].forEach(side=>{const l=capH.filter((p,j)=>p&&j%2==side).sort((a,b)=>V[b[1]]-V[a[1]]);sums[side]=l.reduce((x,p)=>x+V[p[1]],0);
+$('#t'+side).innerHTML=l.map(p=>`<span class="cp ${p[0]}">${G[p[1]]}\uFE0E</span>`).join('');
+const n=$('#t'+side).querySelectorAll('.cp');if(n.length>prevC[side])gsap.from([...n].slice(prevC[side]),{y:-10,opacity:0,duration:.4,ease:'power3.out'});prevC[side]=n.length});
+[0,1].forEach(side=>{const d=sums[side]-sums[1-side];if(d>0)$('#t'+side).insertAdjacentHTML('beforeend',`<b class="adv">+${d/100}</b>`)})}
+let prevM=0;
+function ov(html){const o=$('#ov');o.innerHTML=html;o.hidden=false;gsap.fromTo(o,{opacity:0},{opacity:1,duration:.3});gsap.from(o.firstChild,{y:16,opacity:0,duration:.5,ease:'power3.out'})}
+function hideOv(){const o=$('#ov');if(o.hidden)return;gsap.to(o,{opacity:0,duration:.2,onComplete:()=>o.hidden=true})}
+function pick(i){hl();sel=i;legals=LM.filter(m=>m.f==i);if(!legals.length){sel=null;return}
+sq[i].classList.add('sel');const ds=[];for(const m of legals){if(m.pr&&m.pr!='Q')continue;const d=document.createElement('span');d.className='dot';sq[m.t].appendChild(d);if(S.b[m.t]||m.x=='ep')sq[m.t].classList.add('x');ds.push(d)}
+gsap.from(ds,{scale:0,duration:.3,ease:'back.out(2)',stagger:.015});gsap.fromTo(els[i].firstChild,{y:0},{y:-5,duration:.18,yoyo:true,repeat:1,ease:'power2.out'});last&&0}
+async function onSq(i){if(busy||over||S.t!=me)return;
+if(sel!=null){const ms=legals.filter(x=>x.t==i);if(ms.length){const m=ms[0].pr?await askPromo(ms):ms[0];return doMove(m)}}
+if(S.b[i]&&S.b[i][0]==me&&i!=sel)pick(i);else{sel=null;hl()}}
+function askPromo(ms){return new Promise(r=>{ov(`<div class="card"><h2>Promote to</h2><div class="pr">${'QRBN'.split('').map(k=>`<button class="btn pk" data-k="${k}" aria-label="${NM[k]}"><span class="g">${G[k]}\uFE0E</span></button>`).join('')}</div></div>`);
+document.querySelectorAll('.pk').forEach(b=>b.onclick=()=>{hideOv();r(ms.find(m=>m.pr==b.dataset.k))})})}
+function play(m){busy=true;sel=null;hl();
+const mover=S.t,sn=san(S,m,LM),el=els[m.f];let cap=els[m.t],rook=null,rt;
+if(m.x=='ep'){const cs=m.t+(mover=='w'?8:-8);cap=els[cs];els[cs]=null}
+if(m.x=='cs'){const rf=m.t>m.f?m.t+1:m.t-2;rt=m.t>m.f?m.t-1:m.t+1;rook=els[rf];els[rf]=null;els[rt]=rook}
+const st=Flip.getState([el,rook].filter(Boolean));
+els[m.f]=null;els[m.t]=el;sq[m.t].appendChild(el);if(rook)sq[rt].appendChild(rook);
+capH.push(cap?S.b[m.x=='ep'?m.t+(mover=='w'?8:-8):m.t]:null);
+if(cap){cap.style.zIndex=1;gsap.to(cap,{opacity:0,scale:.5,duration:.3,delay:.18,ease:'power2.in',onComplete:()=>cap.remove()})}
+if(m.pr)el.firstChild.textContent=G[m.pr]+'\uFE0E';
+el.style.zIndex=5;
+S=apply(S,m);hist.push(S);sans.push(sn);last=[m.f,m.t];lastH.push(last);LM=legal(S);
+const A=AN[anim],tl=Flip.from(st,{duration:A.d,ease:A.e,onComplete:()=>{el.style.zIndex='';fin()}});
+tl.fromTo(el.firstChild,{scale:1},{scale:A.l,duration:A.d/2,yoyo:true,repeat:1,ease:'power2.out'},0)}
+function fin(){hl();panel();
+if(!LM.length)return end(inChk(S)?'mate':'stale');if(dead(S.b))return end('dead');
+status();if(inChk(S)){const k=els[ksq(S.b,S.t)].firstChild;gsap.fromTo(k,{x:-3},{x:3,duration:.07,repeat:5,yoyo:true,ease:'sine.inOut',clearProps:'x'});toast(S.t==me?'Check':'Check on '+opp+'’s king')}
+if(mode=='ai'&&S.t!=me)setTimeout(()=>play(think()),420);else busy=false}
+function end(kind,loser){over=true;busy=false;const n=Math.ceil(sans.length/2),L=kind=='mate'?S.t:kind=='resign'?loser:null;let h,p,done=false;
+if(kind=='mate'){h='Checkmate';p=L==me?`${opp} won in ${n} moves.`:`You won in ${n} moves.`;
+gsap.to(els[ksq(S.b,S.t)].firstChild,{rotation:S.t=='w'?-84:84,y:'22%',transformOrigin:'50% 90%',duration:.9,ease:'bounce.out'})}
+else if(kind=='resign'){h='Resigned';p=L==me?'You resigned.':`${opp} resigned.`}
+else{h=kind=='stale'?'Stalemate':'Draw';p=kind=='stale'?'No legal moves and no check, so the game is a draw.':'Neither side has enough material to give mate.'}
+if(L&&coinMode&&mode=='net'){const a=L==me?'me':'opp',b=a=='me'?'opp':'me';coins[a]-=stake;coins[b]+=stake;coinUi();p+=` ${L==me?opp:'You'} took ${stake} coins.`;
+if(coins[a]<=0){done=true;p+=L==me?` You are out of coins and ${opp} wins the match.`:` ${opp} is out of coins and you win the match.`}}
+status(h);
+gsap.delayedCall(kind=='mate'?1.3:.4,()=>{if(!over)return;const ai=mode=='ai';ov(`<div class="card"><h2>${h}</h2><p>${p}</p><div class="row2"><button class="btn pri" id="again">${ai?'Play again':done?'Rematch':'Next game'}</button>${ai?'<button class="btn" id="back">Undo</button>':''}</div></div>`);
+$('#again').onclick=ai?newGame:()=>{if(done){coins={me:20,opp:20};coinUi()}ready()};if(ai)$('#back').onclick=undo})}
+function setup(){S=init();hist=[S];lastH=[null];sans=[];capH=[];last=null;sel=null;over=false;prevC=[0,0];prevM=0;$('#ov').hidden=true;build();hl();panel();status()}
+function intro(){busy=true;const tl=gsap.timeline({onComplete:()=>{busy=S.t!=me}});
+tl.from('.sq',{opacity:0,scale:.6,duration:.6,ease:'power3.out',stagger:{grid:[8,8],from:'center',amount:.5},clearProps:'transform,opacity'},0)
+.from('.pc',{y:-28,opacity:0,duration:.6,ease:'power3.out',stagger:{amount:.5,from:'random'},clearProps:'transform,opacity'},.5)
+.from('header,aside',{y:12,opacity:0,duration:.6,ease:'power3.out',stagger:.08,clearProps:'transform,opacity'},0)}
+function newGame(){if(busy&&!over)return;busy=true;gsap.to('.pc',{opacity:0,scale:.8,duration:.25,stagger:{amount:.2},onComplete:()=>{setup();intro()}})}
+function undo(){if(busy&&!over)return;const n=S.t=='w'?2:1;if(hist.length<=n)return;busy=true;over=false;hideOv();
+hist.length-=n;lastH.length-=n;sans.length-=n;capH.length-=n;S=hist[hist.length-1];last=lastH[lastH.length-1];sel=null;build();hl();panel();status();
+gsap.from('.pc',{opacity:0,scale:.9,duration:.3,stagger:{amount:.2},clearProps:'transform,opacity',onComplete:()=>busy=false})}
+$('#new').onclick=newGame;$('#undo').onclick=undo;
+$('#flip').onclick=()=>{if(busy)return;busy=true;sel=null;hl();flipped=!flipped;const st=Flip.getState('.pc');orient();Flip.from(st,{duration:.9,ease:'power3.inOut',stagger:.012,onComplete:()=>busy=S.t!=me})};
+document.querySelectorAll('.seg .btn').forEach(b=>b.onclick=()=>{lvl=+b.dataset.l;document.querySelectorAll('.seg .btn').forEach(x=>x.setAttribute('aria-checked',x===b))});
+/* ---------- rooms, chat, styles ---------- */
+const AN={glide:{d:.55,e:'power3.inOut',l:1.18},snap:{d:.25,e:'power4.out',l:1.05},spring:{d:.9,e:'elastic.out(1,.55)',l:1.12},hop:{d:.75,e:'power2.inOut',l:1.5}};
+const AL='ABCDEFGHJKMNPQRSTUVWXYZ23456789',rcode=()=>Array.from({length:5},()=>AL[Math.random()*AL.length|0]).join('');
+const sv=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},ld=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const MD={single:'One game of chess, with a rematch whenever you both want one.',coins:'Each player starts with 20 coins. The loser of every game pays 5 coins, and the match ends when someone runs out.'};
+let anim='glide',me='w',mode='ai',opp='Lathe',peer=null,conn=null,code='',coinMode=false,coins={me:20,opp:20},shown={me:20,opp:20},stake=5,mine=false,theirs=false,pm='single';
+function ui(){document.body.classList.toggle('net',mode=='net');$('#lv').hidden=mode=='net';$('#rm').hidden=$('#chat').hidden=mode!='net';$('#new').hidden=$('#undo').hidden=mode=='net';$('#rs').hidden=mode!='net';$('#on').textContent=opp}
+function coinUi(){const el=$('#co'),t=()=>el.textContent=`You ${Math.round(shown.me)}, ${opp} ${Math.round(shown.opp)}`;if(!coinMode||mode!='net'){el.textContent='';return}t();gsap.to(shown,{me:coins.me,opp:coins.opp,duration:.6,ease:'power3.out',onUpdate:t})}
+function send(o){try{conn&&conn.open&&conn.send(o)}catch(e){}}
+function doMove(m){if(mode=='net')send({t:'move',m});play(m)}
+function wire(c){conn=c;c.on('data',onMsg);c.on('close',()=>{if(mode=='net'&&conn===c){toast(opp+' left the room');if(!over){busy=true;status(opp+' left')}}})}
+function begin(side){mode='net';me=side;opp='Friend';coins={me:20,opp:20};shown.me=shown.opp=20;mine=theirs=false;flipped=side=='b';ui();orient();setup();intro();coinUi();$('#rl').textContent='Room '+code;$('#cl').innerHTML=''}
+function nextGame(){mine=theirs=false;me=me=='w'?'b':'w';flipped=me=='b';orient();setup();intro()}
+function ready(){if(mine)return;mine=true;send({t:'next'});const b=$('#again');if(b){b.textContent='Waiting for '+opp;b.disabled=true}if(theirs)nextGame()}
+function onMsg(d){if(!d)return;
+if(d.t=='hello'&&mode!='net'){coinMode=!!d.coin;begin('b')}
+else if(d.t=='move'&&mode=='net'&&!over&&S.t!=me&&d.m){const m=LM.find(x=>x.f==d.m.f&&x.t==d.m.t&&x.pr==d.m.pr);if(m){const go=()=>busy?setTimeout(go,80):play(m);go()}}
+else if(d.t=='chat'&&typeof d.text=='string')addChat(opp,d.text.slice(0,200));
+else if(d.t=='resign'&&!over&&mode=='net')end('resign',me=='w'?'b':'w');
+else if(d.t=='next'){theirs=true;toast(opp+' is ready');if(mine)nextGame()}}
+function addChat(who,t){const l=$('#cl'),e=document.createElement('div'),b=document.createElement('b');b.textContent=who+' ';e.append(b,t);l.append(e);gsap.from(e,{opacity:0,y:6,duration:.25,ease:'power3.out'});l.scrollTop=l.scrollHeight}
+$('#cf').onsubmit=e=>{e.preventDefault();const i=$('#ci'),t=i.value.trim();if(!t)return;send({t:'chat',text:t});addChat('You',t);i.value=''};
+function hostRoom(){code=rcode();coinMode=pm=='coins';peer&&peer.destroy();peer=new Peer('lathe-'+code);
+peer.on('open',()=>lobby('wait'));
+peer.on('connection',c=>{if(conn&&conn.open){c.close();return}wire(c);c.on('open',()=>{send({t:'hello',coin:coinMode});begin('w')})});
+peer.on('error',e=>{if(e.type=='unavailable-id')hostRoom();else{toast('Could not reach the room server');lobby('create')}})}
+function lerr(t){const e=$('#le');if(!e)return;e.textContent=t;$('#go').disabled=false;gsap.fromTo(e,{x:-4},{x:4,duration:.07,repeat:3,yoyo:true,clearProps:'x'})}
+function joinRoom(){const c=$('#jc').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!=5)return lerr('Enter the 5-character code');code=c;$('#go').disabled=true;peer&&peer.destroy();peer=new Peer();
+peer.on('open',()=>{wire(peer.connect('lathe-'+c,{reliable:true}));setTimeout(()=>{if(mode!='net')lerr('Room not found')},7000)});
+peer.on('error',e=>lerr(e.type=='peer-unavailable'?'Room not found':'Could not reach the room server'))}
+function toAI(){const c=conn;conn=null;c&&c.close();peer&&peer.destroy();peer=null;mode='ai';me='w';opp='Lathe';coinMode=false;flipped=false;ui();orient();coinUi();setup();intro()}
+function lobby(v){const H={
+home:`<div class="card"><h2>Lathe</h2><p>Play the computer, or make a room and send the code to a friend.</p><div class="lob"><button class="btn pri" id="bai">Play the computer</button><button class="btn" id="bmk">Create a room</button><button class="btn" id="bjn">Join a room</button></div></div>`,
+create:`<div class="card"><h2>New room</h2><div class="seg c2" role="radiogroup" aria-label="Game"><button class="btn" role="radio" aria-checked="${pm=='single'}" data-m="single">Single game</button><button class="btn" role="radio" aria-checked="${pm=='coins'}" data-m="coins">20 coins</button></div><p id="md">${MD[pm]}</p><div class="row2"><button class="btn pri" id="go">Create room</button><button class="btn" id="bk">Back</button></div></div>`,
+wait:`<div class="card"><h2>Room code</h2><div class="code">${code}</div><p>Send this code to your friend. The game starts when they join.</p><div class="row2"><button class="btn" id="cp">Copy code</button><button class="btn" id="bk">Cancel</button></div></div>`,
+join:`<div class="card"><h2>Join a room</h2><input class="in" id="jc" maxlength="5" placeholder="Code" autocomplete="off" aria-label="Room code"><p id="le" role="alert"></p><div class="row2"><button class="btn pri" id="go">Join</button><button class="btn" id="bk">Back</button></div></div>`};
+ov(H[v]);const on_=(id,f)=>{const e=$('#'+id);if(e)e.onclick=f};
+on_('bai',toAI);on_('bmk',()=>lobby('create'));on_('bjn',()=>lobby('join'));
+on_('bk',()=>{peer&&peer.destroy();peer=null;lobby('home')});on_('go',v=='create'?hostRoom:joinRoom);
+on_('cp',()=>{try{navigator.clipboard.writeText(code);toast('Code copied')}catch(e){}});
+document.querySelectorAll('#ov [data-m]').forEach(b=>b.onclick=()=>{pm=b.dataset.m;document.querySelectorAll('#ov [data-m]').forEach(x=>x.setAttribute('aria-checked',x===b));$('#md').textContent=MD[pm]});
+const j=$('#jc');if(j){j.focus();j.onkeydown=e=>{if(e.key=='Enter')joinRoom()}}}
+$('#rs').onclick=()=>{if(over)return;send({t:'resign'});end('resign',me)};
+$('#lob').onclick=()=>{toAI();lobby('home')};
+const BD=['slate','ink','walnut','ocean'],setBd=v=>{if(v=='slate')delete document.documentElement.dataset.bd;else document.documentElement.dataset.bd=v};
+const bd0=BD.includes(ld('lathe-bd'))?ld('lathe-bd'):'slate';anim=AN[ld('lathe-an')]?ld('lathe-an'):'glide';
+$('#bd').value=bd0;$('#an').value=anim;setBd(bd0);
+$('#bd').onchange=e=>{setBd(e.target.value);sv('lathe-bd',e.target.value);gsap.fromTo('.pc',{scale:.92},{scale:1,duration:.4,ease:'power3.out',stagger:{amount:.2},clearProps:'transform'})};
+$('#an').onchange=e=>{anim=e.target.value;sv('lathe-an',anim)};
+ui();orient();setup();intro();lobby('home');
+</script>
+</body>
+</html>
